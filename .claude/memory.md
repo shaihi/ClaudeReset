@@ -123,3 +123,39 @@ build-app.sh                  # Builds standalone .app bundle
 - Menu bar icon must be loaded from bundle (not asset catalog) due to SPM limitations
 - Use `.buttonStyle(.borderless)` to prevent MenuBarExtra popover from dismissing on button clicks
 - At least one time window must remain enabled (UI prevents disabling all)
+
+## Pending UI Fixes (2026-01-12)
+
+### 1. Settings Screen Overflow
+- **Problem:** Settings content spills outside the visible popover layout
+- **Fix:** Add explicit frame constraints to SettingsView and make content scrollable if needed
+- **File:** `Sources/ClaudeReset/SettingsView.swift`
+
+### 2. Missing Back Button in Settings
+- **Problem:** No visible back button to return from Settings to main view
+- **Fix:** Add a `chevron.left` SF Symbol button on the left side of the Settings header
+- **File:** `Sources/ClaudeReset/SettingsView.swift`
+
+### 3. Checkbox Clicks Close Popover
+- **Problem:** Clicking time window checkboxes dismisses the MenuBarExtra popover
+- **Fix:** Custom `CheckboxView` exists but may not be working; ensure `.onTapGesture` is used on non-interactive container views, possibly with `.highPriorityGesture()`
+- **File:** `Sources/ClaudeReset/SettingsView.swift`
+
+### 4. Add Right-Click Context Menu
+- **Problem:** No context menu when right-clicking the menu bar icon
+- **Fix:** Add a second `MenuBarExtra` with `.menuBarExtraStyle(.menu)` providing:
+  - "Launch at Login" toggle
+  - "Quit" option
+- **File:** `Sources/ClaudeReset/ClaudeResetApp.swift`
+
+### Implementation Order
+1. Fix checkbox dismissal (most critical UX issue)
+2. Add right-click context menu (new functionality)
+3. Fix settings overflow (layout)
+4. Add back button (minor UX)
+
+## Recent Changes (Uncommitted)
+- `TimeWindow` struct now uses `hour`/`minute` instead of `Date`
+- Time windows limited to same day only (hour < 24)
+- Added custom `CheckboxView` component to replace system Toggle
+- Changed "Done" button to Text with onTapGesture

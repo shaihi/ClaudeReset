@@ -15,20 +15,20 @@ struct ExecutionResult: Codable {
 
 struct TimeWindow: Identifiable {
     let id: Int
-    let date: Date
+    let hour: Int  // Hour in 24-hour format (0-23)
+    let minute: Int
     var isEnabled: Bool
 
     var formattedTime: String {
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        return formatter.string(from: date)
+        let hour12 = hour % 12 == 0 ? 12 : hour % 12
+        let ampm = hour < 12 ? "AM" : "PM"
+        return String(format: "%d:%02d %@", hour12, minute, ampm)
     }
 }
 
 @MainActor
 final class SchedulerViewModel: ObservableObject {
     static let intervalHours = 5
-    static let windowCount = 5 // 5 windows covers 25 hours, wrapping around
 
     @Published var command: String {
         didSet {
@@ -78,28 +78,48 @@ final class SchedulerViewModel: ObservableObject {
 
     // MARK: - Time Windows
 
-    var timeWindows: [TimeWindow] {
-        let calendar = Calendar.current
-        var windows: [TimeWindow] = []
+    var baseHour: Int {
+        Calendar.current.component(.hour, from: baseTime)
+    }
 
-        for i in 0..<Self.windowCount {
-            let hoursToAdd = i * Self.intervalHours
-            if let windowTime = calendar.date(byAdding: .hour, value: hoursToAdd, to: baseTime) {
+    var baseMinute: Int {
+        Calendar.current.component(.minute, from: baseTime)
+    }
+
+    /// Returns time windows that fall within the same day (00:00-23:59)
+    var timeWindows: [TimeWindow] {
+        var windows: [TimeWindow] = []
+        var windowIndex = 0
+
+        for i in 0..<5 {  // Check up to 5 potential windows
+            let hoursFromBase = i * Self.intervalHours
+            let windowHour = baseHour + hoursFromBase
+
+            // Only include if within the same day (hour < 24)
+            if windowHour < 24 {
                 windows.append(TimeWindow(
-                    id: i,
-                    date: windowTime,
-                    isEnabled: enabledWindows.contains(i)
+                    id: windowIndex,
+                    hour: windowHour,
+                    minute: baseMinute,
+                    isEnabled: enabledWindows.contains(windowIndex)
                 ))
+                windowIndex += 1
             }
         }
 
         return windows
     }
 
+    /// Number of valid windows for the current base time
+    var windowCount: Int {
+        timeWindows.count
+    }
+
     func toggleWindow(_ index: Int) {
         if enabledWindows.contains(index) {
             // Don't allow disabling all windows
-            if enabledWindows.count > 1 {
+            let enabledInCurrentWindows = enabledWindows.filter { $0 < windowCount }
+            if enabledInCurrentWindows.count > 1 {
                 enabledWindows.remove(index)
             }
         } else {
@@ -107,8 +127,20 @@ final class SchedulerViewModel: ObservableObject {
         }
     }
 
+    func isWindowEnabled(_ index: Int) -> Bool {
+        enabledWindows.contains(index)
+    }
+
     private func recalculateTimeWindows() {
-        // Time windows are recalculated dynamically via the computed property
+        // Clean up enabled windows that are no longer valid
+        let validIndices = Set(0..<windowCount)
+        enabledWindows = enabledWindows.intersection(validIndices)
+
+        // Ensure at least one window is enabled
+        if enabledWindows.isEmpty && windowCount > 0 {
+            enabledWindows.insert(0)
+        }
+
         objectWillChange.send()
     }
 
@@ -138,8 +170,8 @@ final class SchedulerViewModel: ObservableObject {
         if let saved = UserDefaults.standard.array(forKey: "enabledWindows") as? [Int] {
             return Set(saved)
         }
-        // Default: all windows enabled
-        return Set(0..<windowCount)
+        // Default: all windows enabled (indices 0-4)
+        return Set(0..<5)
     }
 
     private func saveEnabledWindows() {
@@ -173,14 +205,6 @@ final class SchedulerViewModel: ObservableObject {
 
     // MARK: - Scheduling
 
-    var baseHour: Int {
-        Calendar.current.component(.hour, from: baseTime)
-    }
-
-    var baseMinute: Int {
-        Calendar.current.component(.minute, from: baseTime)
-    }
-
     var nextRunTime: Date? {
         let calendar = Calendar.current
         let now = Date()
@@ -193,19 +217,14 @@ final class SchedulerViewModel: ObservableObject {
                 continue
             }
 
-            var components = calendar.dateComponents([.year, .month, .day], from: dayStart)
-            components.hour = baseHour
-            components.minute = baseMinute
-            components.second = 0
+            for window in timeWindows {
+                if enabledWindows.contains(window.id) {
+                    var components = calendar.dateComponents([.year, .month, .day], from: dayStart)
+                    components.hour = window.hour
+                    components.minute = window.minute
+                    components.second = 0
 
-            guard let baseTimeForDay = calendar.date(from: components) else {
-                continue
-            }
-
-            for windowIndex in enabledWindows {
-                let hoursToAdd = windowIndex * Self.intervalHours
-                if let runTime = calendar.date(byAdding: .hour, value: hoursToAdd, to: baseTimeForDay) {
-                    if runTime > now {
+                    if let runTime = calendar.date(from: components), runTime > now {
                         allRunTimes.append(runTime)
                     }
                 }

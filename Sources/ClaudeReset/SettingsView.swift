@@ -1,5 +1,25 @@
 import SwiftUI
 
+struct CheckboxView: View {
+    let label: String
+    let isChecked: Bool
+    let action: () -> Void
+
+    var body: some View {
+        HStack {
+            Image(systemName: isChecked ? "checkmark.square.fill" : "square")
+                .foregroundColor(isChecked ? .accentColor : .secondary)
+            Text(label)
+                .font(.system(.body, design: .monospaced))
+            Spacer()
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            action()
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var viewModel: SchedulerViewModel
 
@@ -9,10 +29,11 @@ struct SettingsView: View {
                 Text("Settings")
                     .font(.headline)
                 Spacer()
-                Button("Done") {
-                    viewModel.showingSettings = false
-                }
-                .buttonStyle(.borderless)
+                Text("Done")
+                    .foregroundColor(.accentColor)
+                    .onTapGesture {
+                        viewModel.showingSettings = false
+                    }
             }
 
             Divider()
@@ -34,7 +55,7 @@ struct SettingsView: View {
                     .datePickerStyle(.field)
                 }
 
-                Text("Command will run every 5 hours from this time.")
+                Text("Command will run every 5 hours from this time (same day only).")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -51,14 +72,11 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
 
                 ForEach(viewModel.timeWindows) { window in
-                    Toggle(isOn: Binding(
-                        get: { viewModel.enabledWindows.contains(window.id) },
-                        set: { _ in viewModel.toggleWindow(window.id) }
-                    )) {
-                        Text(window.formattedTime)
-                            .font(.system(.body, design: .monospaced))
-                    }
-                    .toggleStyle(.checkbox)
+                    CheckboxView(
+                        label: window.formattedTime,
+                        isChecked: viewModel.isWindowEnabled(window.id),
+                        action: { viewModel.toggleWindow(window.id) }
+                    )
                 }
             }
 
@@ -69,8 +87,11 @@ struct SettingsView: View {
                     .font(.subheadline)
                     .foregroundColor(.secondary)
 
-                Toggle("Launch at login", isOn: $viewModel.launchAtLogin)
-                    .toggleStyle(.checkbox)
+                CheckboxView(
+                    label: "Launch at login",
+                    isChecked: viewModel.launchAtLogin,
+                    action: { viewModel.launchAtLogin.toggle() }
+                )
             }
 
             Spacer()
