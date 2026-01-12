@@ -206,7 +206,7 @@ struct ContentView: View {
 
     private var editingView: some View {
         VStack(spacing: 10) {
-            Text("Enter terminal command to run at \(viewModel.formattedScheduledTime):")
+            Text("Enter terminal command (runs every 5 hours from \(viewModel.formattedBaseTime)):")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
