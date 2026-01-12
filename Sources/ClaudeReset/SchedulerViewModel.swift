@@ -24,9 +24,9 @@ final class SchedulerViewModel: ObservableObject {
     @Published var showingSettings: Bool = false
     @Published var lastResult: ExecutionResult?
 
-    @Published var scheduledHour: Int {
+    @Published var scheduledTime: Date {
         didSet {
-            UserDefaults.standard.set(scheduledHour, forKey: "scheduledHour")
+            saveScheduledTime()
             startScheduler()
         }
     }
@@ -38,12 +38,9 @@ final class SchedulerViewModel: ObservableObject {
     }
 
     private var schedulerTask: Task<Void, Never>?
-    let scheduledMinute: Int = 0
 
     init() {
-        let savedHour = UserDefaults.standard.object(forKey: "scheduledHour") as? Int
-        self.scheduledHour = savedHour ?? 7
-
+        self.scheduledTime = Self.loadScheduledTime()
         self.command = UserDefaults.standard.string(forKey: "scheduledCommand") ?? ""
         self.lastResult = Self.loadLastResult()
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -53,6 +50,26 @@ final class SchedulerViewModel: ObservableObject {
 
     deinit {
         schedulerTask?.cancel()
+    }
+
+    private static func loadScheduledTime() -> Date {
+        let calendar = Calendar.current
+        let savedHour = UserDefaults.standard.object(forKey: "scheduledHour") as? Int ?? 7
+        let savedMinute = UserDefaults.standard.object(forKey: "scheduledMinute") as? Int ?? 0
+
+        var components = calendar.dateComponents([.year, .month, .day], from: Date())
+        components.hour = savedHour
+        components.minute = savedMinute
+        components.second = 0
+
+        return calendar.date(from: components) ?? Date()
+    }
+
+    private func saveScheduledTime() {
+        let calendar = Calendar.current
+        let components = calendar.dateComponents([.hour, .minute], from: scheduledTime)
+        UserDefaults.standard.set(components.hour ?? 7, forKey: "scheduledHour")
+        UserDefaults.standard.set(components.minute ?? 0, forKey: "scheduledMinute")
     }
 
     private static func loadLastResult() -> ExecutionResult? {
@@ -78,6 +95,14 @@ final class SchedulerViewModel: ObservableObject {
         } catch {
             print("Failed to update login item: \(error)")
         }
+    }
+
+    var scheduledHour: Int {
+        Calendar.current.component(.hour, from: scheduledTime)
+    }
+
+    var scheduledMinute: Int {
+        Calendar.current.component(.minute, from: scheduledTime)
     }
 
     var nextRunTime: Date {
@@ -108,9 +133,9 @@ final class SchedulerViewModel: ObservableObject {
     }
 
     var formattedScheduledTime: String {
-        let hour12 = scheduledHour % 12 == 0 ? 12 : scheduledHour % 12
-        let ampm = scheduledHour < 12 ? "AM" : "PM"
-        return "\(hour12):00 \(ampm)"
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        return formatter.string(from: scheduledTime)
     }
 
     func startScheduler() {

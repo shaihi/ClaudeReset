@@ -22,7 +22,6 @@ struct ContentView: View {
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
-            .keyboardShortcut("q")
         }
         .padding()
         .frame(minWidth: 300)
@@ -76,6 +75,7 @@ struct ContentView: View {
                 Button("Edit") {
                     viewModel.isEditing = true
                 }
+                .buttonStyle(.borderless)
 
                 Spacer()
 
@@ -120,6 +120,7 @@ struct ContentView: View {
                     showingOutput = true
                 }
                 .font(.caption)
+                .buttonStyle(.borderless)
             }
         }
     }
@@ -133,7 +134,6 @@ struct ContentView: View {
                 Button("Close") {
                     showingOutput = false
                 }
-                .keyboardShortcut(.cancelAction)
             }
 
             if let result = viewModel.lastResult {
@@ -220,18 +220,19 @@ struct ContentView: View {
                 Button("Cancel") {
                     viewModel.isEditing = false
                 }
-                .keyboardShortcut(.cancelAction)
+                .buttonStyle(.borderless)
 
                 Spacer()
 
                 Button("Test") {
                     viewModel.testCommand()
                 }
+                .buttonStyle(.borderless)
 
                 Button("Save") {
                     viewModel.isEditing = false
                 }
-                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderless)
             }
             .padding(.top, 4)
         }

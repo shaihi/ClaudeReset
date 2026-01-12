@@ -25,13 +25,13 @@ struct SettingsView: View {
                 HStack {
                     Text("Run command daily at:")
                     Spacer()
-                    Picker("", selection: $viewModel.scheduledHour) {
-                        ForEach(0..<24, id: \.self) { hour in
-                            Text(formatHour(hour)).tag(hour)
-                        }
-                    }
+                    DatePicker(
+                        "",
+                        selection: $viewModel.scheduledTime,
+                        displayedComponents: .hourAndMinute
+                    )
                     .labelsHidden()
-                    .frame(width: 100)
+                    .datePickerStyle(.field)
                 }
             }
 
@@ -53,13 +53,7 @@ struct SettingsView: View {
             Spacer()
         }
         .padding()
-        .frame(width: 300, height: 250)
-    }
-
-    private func formatHour(_ hour: Int) -> String {
-        let hour12 = hour % 12 == 0 ? 12 : hour % 12
-        let ampm = hour < 12 ? "AM" : "PM"
-        return String(format: "%d:00 %@", hour12, ampm)
+        .frame(width: 300, height: 220)
     }
 }
 
