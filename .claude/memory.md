@@ -1,7 +1,7 @@
 # ClaudeReset - Project Memory
 
 ## Project Overview
-macOS menu bar app that schedules and runs terminal commands at a user-configurable time daily.
+macOS menu bar app that schedules and runs terminal commands every 5 hours from a user-defined base time, with toggleable time windows.
 
 ## Architecture Decisions
 
@@ -27,11 +27,14 @@ macOS menu bar app that schedules and runs terminal commands at a user-configura
 - The `-l` flag is required to source user's `.zprofile`/`.zshrc` for proper PATH (including `/opt/homebrew/bin`)
 
 ### Scheduling
-- **User-configurable time** (hour and minute via DatePicker)
-- Uses `Date` object for `scheduledTime`
-- Swift Concurrency (`Task.sleep`) for waiting until scheduled time
-- Scheduler restarts when time setting changes
-- Persisted in UserDefaults as `scheduledHour` and `scheduledMinute`
+- **5-hour intervals** from user-defined base time
+- 5 time windows generated (0, 5, 10, 15, 20 hours from base)
+- Example: base time 6:00 AM → runs at 6am, 11am, 4pm, 9pm, 2am
+- Each window can be toggled on/off via checkboxes
+- At least one window must remain enabled
+- Default: all windows enabled
+- `TimeWindow` struct holds id, date, and enabled status
+- Scheduler finds next enabled window across today/tomorrow
 
 ### Launch at Login
 - Uses `SMAppService.mainApp` (ServiceManagement framework)
@@ -41,8 +44,9 @@ macOS menu bar app that schedules and runs terminal commands at a user-configura
 ### Persistence
 - `UserDefaults` for:
   - `scheduledCommand` - the terminal command string
-  - `scheduledHour` - hour to run (0-23)
-  - `scheduledMinute` - minute to run (0-59)
+  - `scheduledHour` - base hour (0-23)
+  - `scheduledMinute` - base minute (0-59)
+  - `enabledWindows` - array of enabled window indices [0-4]
   - `lastResult` - JSON-encoded `ExecutionResult` (date, exitCode, output, errorOutput)
 
 ### Execution Results
@@ -78,8 +82,8 @@ macOS menu bar app that schedules and runs terminal commands at a user-configura
 Sources/ClaudeReset/
   - ClaudeResetApp.swift      # App entry point, loads menu bar icon from bundle
   - ContentView.swift         # Main UI (display/edit modes, output sheet)
-  - SettingsView.swift        # Settings UI (DatePicker time, launch at login)
-  - SchedulerViewModel.swift  # State, scheduling, command execution
+  - SettingsView.swift        # Settings UI (base time, window toggles, login)
+  - SchedulerViewModel.swift  # State, 5-hour scheduling, command execution
 
 Tests/ClaudeResetTests/
   - ClaudeResetTests.swift    # 6 tests for command execution
@@ -106,7 +110,10 @@ build-app.sh                  # Builds standalone .app bundle
 ## UI Features
 - **Main View**: Shows next run time, current command, last result status
 - **Edit View**: Text field for command, Test/Save/Cancel buttons
-- **Settings View**: DatePicker for time (hour:minute), Launch at login toggle
+- **Settings View**:
+  - DatePicker for base time
+  - 5 checkboxes for time windows (shows calculated times)
+  - Launch at login toggle
 - **Output Sheet**: Full stdout/stderr with exit code, scrollable and selectable
 
 ## Important Notes
@@ -115,3 +122,4 @@ build-app.sh                  # Builds standalone .app bundle
 - Login shell (`-l` flag) is essential for PATH to include Homebrew
 - Menu bar icon must be loaded from bundle (not asset catalog) due to SPM limitations
 - Use `.buttonStyle(.borderless)` to prevent MenuBarExtra popover from dismissing on button clicks
+- At least one time window must remain enabled (UI prevents disabling all)
