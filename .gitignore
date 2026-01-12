@@ -22,6 +22,9 @@ DerivedData/
 .swiftpm/
 Package.resolved
 
+# App bundle
+ClaudeReset.app/
+
 # CocoaPods
 Pods/
 
