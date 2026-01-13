@@ -6,10 +6,12 @@ macOS menu bar app that schedules and runs terminal commands every 5 hours from 
 ## Architecture Decisions
 
 ### UI Framework
-- **SwiftUI** with `MenuBarExtra` for menu bar integration
+- **SwiftUI** with **AppKit NSStatusItem** for menu bar integration
 - **MVVM pattern**: `SchedulerViewModel` manages state and logic
-- `.menuBarExtraStyle(.window)` for popover-style UI
-- `.buttonStyle(.borderless)` on buttons to prevent popover dismissal
+- `NSPopover` with `NSHostingController` for SwiftUI content
+- `AppDelegate` owns the viewModel and passes it to ContentView
+- Right-click context menu via NSMenu (Launch at Login, Quit)
+- `.highPriorityGesture(TapGesture())` on interactive elements to prevent popover dismissal
 
 ### Menu Bar Icon
 - Custom icon: `MenuBarIcon.png` (18x18)
@@ -27,13 +29,14 @@ macOS menu bar app that schedules and runs terminal commands every 5 hours from 
 - The `-l` flag is required to source user's `.zprofile`/`.zshrc` for proper PATH (including `/opt/homebrew/bin`)
 
 ### Scheduling
-- **5-hour intervals** from user-defined base time
-- 5 time windows generated (0, 5, 10, 15, 20 hours from base)
-- Example: base time 6:00 AM → runs at 6am, 11am, 4pm, 9pm, 2am
+- **5-hour intervals** from user-defined base time (same day only)
+- Time windows limited to hours 0-23 (no next-day wraparound)
+- Example: base time 6:00 AM → runs at 6am, 11am, 4pm, 9pm (4 windows)
+- Example: base time 8:00 PM → runs at 8pm only (1 window)
 - Each window can be toggled on/off via checkboxes
 - At least one window must remain enabled
 - Default: all windows enabled
-- `TimeWindow` struct holds id, date, and enabled status
+- `TimeWindow` struct holds id, hour, minute, and enabled status
 - Scheduler finds next enabled window across today/tomorrow
 
 ### Launch at Login
@@ -80,9 +83,9 @@ macOS menu bar app that schedules and runs terminal commands every 5 hours from 
 ## File Structure
 ```
 Sources/ClaudeReset/
-  - ClaudeResetApp.swift      # App entry point, loads menu bar icon from bundle
+  - ClaudeResetApp.swift      # App entry point, AppDelegate with NSStatusItem, right-click menu
   - ContentView.swift         # Main UI (display/edit modes, output sheet)
-  - SettingsView.swift        # Settings UI (base time, window toggles, login)
+  - SettingsView.swift        # Settings UI (base time, window toggles, login, back button)
   - SchedulerViewModel.swift  # State, 5-hour scheduling, command execution
 
 Tests/ClaudeResetTests/
@@ -111,51 +114,20 @@ build-app.sh                  # Builds standalone .app bundle
 - **Main View**: Shows next run time, current command, last result status
 - **Edit View**: Text field for command, Test/Save/Cancel buttons
 - **Settings View**:
+  - Back button (chevron.left) in header
   - DatePicker for base time
-  - 5 checkboxes for time windows (shows calculated times)
+  - Checkboxes for time windows (same-day only, shows calculated times)
   - Launch at login toggle
+  - ScrollView for content overflow
 - **Output Sheet**: Full stdout/stderr with exit code, scrollable and selectable
+- **Right-Click Menu**: Launch at Login toggle, Quit option
 
 ## Important Notes
 - Changing bundle identifier resets Login Item registration
 - App must be restarted after rebuild to pick up changes
 - Login shell (`-l` flag) is essential for PATH to include Homebrew
 - Menu bar icon must be loaded from bundle (not asset catalog) due to SPM limitations
-- Use `.buttonStyle(.borderless)` to prevent MenuBarExtra popover from dismissing on button clicks
+- Use `.highPriorityGesture(TapGesture())` on interactive elements to prevent popover dismissal
 - At least one time window must remain enabled (UI prevents disabling all)
-
-## Pending UI Fixes (2026-01-12)
-
-### 1. Settings Screen Overflow
-- **Problem:** Settings content spills outside the visible popover layout
-- **Fix:** Add explicit frame constraints to SettingsView and make content scrollable if needed
-- **File:** `Sources/ClaudeReset/SettingsView.swift`
-
-### 2. Missing Back Button in Settings
-- **Problem:** No visible back button to return from Settings to main view
-- **Fix:** Add a `chevron.left` SF Symbol button on the left side of the Settings header
-- **File:** `Sources/ClaudeReset/SettingsView.swift`
-
-### 3. Checkbox Clicks Close Popover
-- **Problem:** Clicking time window checkboxes dismisses the MenuBarExtra popover
-- **Fix:** Custom `CheckboxView` exists but may not be working; ensure `.onTapGesture` is used on non-interactive container views, possibly with `.highPriorityGesture()`
-- **File:** `Sources/ClaudeReset/SettingsView.swift`
-
-### 4. Add Right-Click Context Menu
-- **Problem:** No context menu when right-clicking the menu bar icon
-- **Fix:** Add a second `MenuBarExtra` with `.menuBarExtraStyle(.menu)` providing:
-  - "Launch at Login" toggle
-  - "Quit" option
-- **File:** `Sources/ClaudeReset/ClaudeResetApp.swift`
-
-### Implementation Order
-1. Fix checkbox dismissal (most critical UX issue)
-2. Add right-click context menu (new functionality)
-3. Fix settings overflow (layout)
-4. Add back button (minor UX)
-
-## Recent Changes (Uncommitted)
-- `TimeWindow` struct now uses `hour`/`minute` instead of `Date`
-- Time windows limited to same day only (hour < 24)
-- Added custom `CheckboxView` component to replace system Toggle
-- Changed "Done" button to Text with onTapGesture
+- NSStatusItem used instead of MenuBarExtra for right-click menu support
+- AppDelegate is `@MainActor` to properly access SchedulerViewModel

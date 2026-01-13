@@ -53,9 +53,10 @@ cp "$ICONSET_DIR/icon_512x512@2x.png" "$TEMP_ICONSET/icon_512x512@2x.png"
 iconutil -c icns "$TEMP_ICONSET" -o "$ICNS_FILE"
 rm -rf "$TEMP_ICONSET"
 
-# Copy menu bar icon
+# Copy menu bar icon (both 1x and 2x for retina)
 echo "Copying menu bar icon..."
 cp "$SCRIPT_DIR/Resources/Assets.xcassets/MenuBarIcon.imageset/icon.png" "$APP_BUNDLE/Contents/Resources/MenuBarIcon.png"
+cp "$SCRIPT_DIR/Resources/Assets.xcassets/MenuBarIcon.imageset/icon@2x.png" "$APP_BUNDLE/Contents/Resources/MenuBarIcon@2x.png"
 
 # Create PkgInfo
 echo -n "APPL????" > "$APP_BUNDLE/Contents/PkgInfo"

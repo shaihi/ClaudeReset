@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var viewModel = SchedulerViewModel()
+    @ObservedObject var viewModel: SchedulerViewModel
     @State private var showingOutput = false
 
     var body: some View {
@@ -75,7 +75,7 @@ struct ContentView: View {
                 Button("Edit") {
                     viewModel.isEditing = true
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
 
                 Spacer()
 
@@ -84,7 +84,7 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "gear")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
             }
             .padding(.top, 8)
         }
@@ -220,19 +220,19 @@ struct ContentView: View {
                 Button("Cancel") {
                     viewModel.isEditing = false
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
 
                 Spacer()
 
                 Button("Test") {
                     viewModel.testCommand()
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
 
                 Button("Save") {
                     viewModel.isEditing = false
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderedProminent)
             }
             .padding(.top, 4)
         }
@@ -247,5 +247,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(viewModel: SchedulerViewModel())
 }
